@@ -113,6 +113,14 @@ small { font-size: 16px; font-weight: 500; }
 .rest { font-size: 26px; font-variant-numeric: tabular-nums; margin-left: 4px; }
 .game nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 
+/* 3 slow flashes at the buzzer. Taps go right through */
+.flash {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--alert); opacity: 0; animation: flash 0.5s 3;
+}
+@keyframes flash { 0%, 50% { opacity: 0.9; } 51%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: flash 1.5s 1; } }
+
 /* short phones */
 @media (orientation: portrait) and (max-height: 690px) {
   .game { min-height: 560px; }

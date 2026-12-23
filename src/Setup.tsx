@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Cfg, Side } from './game'
+import { buzz } from './hooks'
 import { PINNIES } from './pinnies'
 import type { Action } from './store'
 
@@ -75,6 +76,9 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
             <small>Adds a 4-point basket</small>
           </span>
         </label>
+        <button type="button" onClick={buzz}>
+          Test buzzer
+        </button>
       </div>
       {sameClr && <p className="warn">Both teams are wearing {PINNIES[cfg.clrs.home].name.toLowerCase()}. Pick a different color for one.</p>}
       <button className="main" disabled={sameClr}>

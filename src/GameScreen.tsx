@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ClockSheet, FoulSheet, LogSheet } from './Sheets'
 import { afterBuzzer, fmtClock, inStopWindow, mercy, periodName, replay, shotsFor, type Side } from './game'
-import { buzz, unlockAudio, useNow, useWakeLock } from './hooks'
+import { buzz, useNow, useWakeLock } from './hooks'
 import { PINNIES } from './pinnies'
 import { leftMs, type Action, type State } from './store'
 
@@ -19,11 +19,18 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
   const last = s.log.at(-1)
   useWakeLock(true)
 
+  // sound, vibrate, and flash the screen
+  const [flash, setFlash] = useState(0)
+  const alarm = () => {
+    buzz()
+    setFlash((n) => n + 1)
+  }
+
   // clock hit zero
   useEffect(() => {
     if (running && over) {
       send({ do: 'buzzer', now: Date.now() })
-      buzz()
+      alarm()
     }
   }, [running, over])
 
@@ -31,11 +38,10 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
   const restMs = s.rest ? s.rest.endsAt - now : 0
   const restDone = s.rest !== null && restMs <= 0
   useEffect(() => {
-    if (restDone) buzz()
+    if (restDone) alarm()
   }, [restDone])
 
   const toggle = () => {
-    unlockAudio()
     send({ do: 'clock', on: !running, now: Date.now() })
   }
 
@@ -96,6 +102,7 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
 
   return (
     <main className="game">
+      {flash > 0 && <div key={flash} className="flash" aria-hidden="true" />}
       <div className={`band ${running ? 'on' : 'off'}`}>
         <button className="clock" onClick={toggle} disabled={over}>
           <span className="period">{periodName(g.period)}</span>

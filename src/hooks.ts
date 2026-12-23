@@ -38,26 +38,49 @@ export function useWakeLock(on: boolean) {
   }, [on])
 }
 
-// buzzer sound. Phones only allow audio after a tap, so unlock it on "start clock"
+// phones block sound until you tap, so wake the audio up on every tap
 let audio: AudioContext | null = null
 export function unlockAudio() {
   try {
+    // iPhone: play even when the silent switch is on
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession) nav.audioSession.type = 'playback'
+
     audio ??= new AudioContext()
-    audio.resume()
+    if (audio.state !== 'running') audio.resume().catch(() => {})
   } catch {
     // no audio on this device
   }
 }
 
-export function buzz() {
-  navigator.vibrate?.([400, 100, 400])
+export function useAudioUnlock() {
+  useEffect(() => {
+    document.addEventListener('click', unlockAudio, true)
+    return () => document.removeEventListener('click', unlockAudio, true)
+  }, [])
+}
+
+const BUZZ_SEC = 1.2
+
+// low gym horn
+export async function buzz() {
+  navigator.vibrate?.([500, 100, 500, 100, 300]) // Android only, iPhone browsers can't vibrate
   if (!audio) return
-  const osc = audio.createOscillator()
-  const vol = audio.createGain()
-  osc.type = 'sawtooth'
-  osc.frequency.value = 220
-  vol.gain.value = 0.25
-  osc.connect(vol).connect(audio.destination)
-  osc.start()
-  osc.stop(audio.currentTime + 1.2)
+  try {
+    if (audio.state !== 'running') await audio.resume()
+    const end = audio.currentTime + BUZZ_SEC
+    const vol = audio.createGain()
+    vol.gain.setValueAtTime(0.6, audio.currentTime)
+    vol.gain.setValueAtTime(0.6, end - 0.05)
+    vol.gain.linearRampToValueAtTime(0, end) // fade out, so it doesn't click
+    vol.connect(audio.destination)
+    const osc = audio.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.value = 220
+    osc.connect(vol)
+    osc.start()
+    osc.stop(end)
+  } catch {
+    // sound failed, but the screen still flashes
+  }
 }
