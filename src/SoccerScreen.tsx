@@ -36,11 +36,12 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
   const done = g.golden !== null || so?.winner != null
 
   // shootout progress. An extra round only starts when it's still tied
-  let soHint = `${rules.shootoutKicks} kicks each`
+  const rounds = soc.shootoutRounds(cfg)
+  let soHint = `${rounds} kicks each`
   if (so) {
     const { home, away } = so.kicks
     const round = Math.min(home.length, away.length) + 1
-    if (round > rules.shootoutKicks && !so.winner) soHint = coRec ? `Tied, round ${round}` : 'Sudden death'
+    if (round > rounds && !so.winner) soHint = coRec ? `Tied, round ${round}` : 'Sudden death'
   }
 
   // coin toss: to start the game, OT, and the shootout
@@ -108,7 +109,7 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
           <span className="pick-serve">{next === 'shootout' ? 'Shoots first' : 'Kicks off'}</span>
         </button>
       )
-    if (so) return <Kicks side={side} so={so} cfg={cfg} rounds={rules.shootoutKicks} send={send} />
+    if (so) return <Kicks side={side} so={so} cfg={cfg} rounds={rounds} send={send} />
 
     const score = (
       <>

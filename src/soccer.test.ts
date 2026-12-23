@@ -106,10 +106,11 @@ describe('overtime', () => {
     expect(game(s).golden).toBe('away')
     expect(game(s).home.score).toBe(0)
   })
-  it('goes to a shootout, except 3v3', () => {
-    const after = (f: SoccerFormat) => play(tied(f), next(), at(0), next(), at(0))
-    expect(soc.soccerNext(game(after('indoor')), after('indoor').cfg)).toBe('shootout')
-    expect(soc.soccerNext(game(after('3v3')), after('3v3').cfg)).toBe('end')
+  it('goes to a shootout in every format', () => {
+    for (const f of ['outdoor', 'indoor', '3v3'] as const) {
+      const s = play(tied(f), next(), at(0), next(), at(0))
+      expect(soc.soccerNext(game(s), s.cfg)).toBe('shootout')
+    }
   })
 })
 
@@ -123,6 +124,11 @@ describe('shootout', () => {
     expect(win([1, 1, 1, 1, 1], [1, 1, 1, 1, 1])).toBeNull()
     expect(win([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1])).toBeNull()
     expect(win([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 0])).toBe('home')
+  })
+  it('gives each format the right number of kicks', () => {
+    const rounds = (f: SoccerFormat, coRec = false) => soc.shootoutRounds(start(f, { coRec }).cfg)
+    expect([rounds('outdoor'), rounds('3v3'), rounds('indoor')]).toEqual([5, 5, 4])
+    expect([rounds('outdoor', true), rounds('indoor', true)]).toEqual([5, 5])
   })
   it('takes 4 kicks each indoors', () => expect(win([1, 1, 1, 1], [1, 1, 1, 0], 4)).toBe('home'))
 })

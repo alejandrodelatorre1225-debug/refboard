@@ -27,7 +27,7 @@ export function Setup({ cfg: start, past, onPast, send }: Props) {
     clrMsg = "Soccer teams can't wear yellow, since the refs do. Pick a different color."
 
   // what each option does in this sport
-  const playoffNote = soccer?.shootoutKicks ? 'Ties go to overtime, then a shootout' : 'Ties go to overtime'
+  const playoffNote = soccer ? 'Ties go to overtime, then a shootout' : 'Ties go to overtime'
   let coRecNote = ''
   if (cfg.sport === 'basketball') coRecNote = 'Adds a 4-point basket'
   if (soccer?.coRec) coRecNote = 'Goals count 2 for men, 3 for women'

@@ -42,6 +42,7 @@ export const soccerPeriodName = (g: Soccer) => (g.shootout ? 'Shootout' : NAMES[
 
 export const soccerRules = (cfg: Cfg) => SOCCER[cfg.format]
 export const isCoRec = (cfg: Cfg) => cfg.coRec && soccerRules(cfg).coRec !== null
+export const shootoutRounds = (cfg: Cfg) => (isCoRec(cfg) ? soccerRules(cfg).coRec!.shootoutKicks : soccerRules(cfg).shootoutKicks)
 export const soccerPeriodMs = (cfg: Cfg, period: number) => (period <= 2 ? soccerRules(cfg).halfMs : SOCCER_OT_MS)
 
 const newTeam = (): SoccerTeam => ({ score: 0, cards: { yellow: 0, red: 0, blue: 0 }, out: 0, players: {} })
@@ -130,7 +131,7 @@ export function replaySoccer(log: SPlay[], cfg: Cfg): Soccer {
       note = `${cfg.names[so.up]}${who ? ` ${who}` : ''} ${p.pts > 0 ? 'scores' : 'misses'}${p.pts > 1 ? ` (+${p.pts})` : ''}`
       so.kicks[so.up].push(p.pts)
       so.up = other(so.up)
-      so.winner = shootoutWinner(so.kicks, soccerRules(cfg).shootoutKicks, isCoRec(cfg))
+      so.winner = shootoutWinner(so.kicks, shootoutRounds(cfg), isCoRec(cfg))
     }
     g.notes[p.id] = note
   }
@@ -161,7 +162,7 @@ export function soccerNext(g: Soccer, cfg: Cfg): 'half' | 'ot' | 'ot2' | 'shooto
   if (g.home.score !== g.away.score || !cfg.playoff) return 'end'
   if (g.period === 2) return 'ot'
   if (g.period === 3) return 'ot2'
-  return soccerRules(cfg).shootoutKicks ? 'shootout' : 'end'
+  return 'shootout'
 }
 
 // who kicks off next: a toss to start the game and OT, otherwise the other team
