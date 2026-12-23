@@ -1,0 +1,157 @@
+import { afterBuzzer, periodMs, replay, type Cfg, type FoulKind, type Play, type Side } from './game'
+import { RULES } from './rules'
+
+// left = ms on the clock when it last stopped, since = when it started (null = stopped)
+export type Clock = { left: number; since: number | null }
+
+export type State = {
+  phase: 'setup' | 'live' | 'final'
+  cfg: Cfg
+  log: Play[]
+  nextId: number
+  clock: Clock
+  rest: { label: string; endsAt: number } | null // timeout or halftime countdown
+}
+
+export type Action =
+  | { do: 'start'; cfg: Cfg }
+  | { do: 'clock'; on: boolean; now: number }
+  | { do: 'buzzer'; now: number }
+  | { do: 'setClock'; ms: number }
+  | { do: 'score'; side: Side; pts: number; now: number }
+  | { do: 'foul'; side: Side; kind: FoulKind; num: string | null; now: number }
+  | { do: 'timeout'; side: Side; now: number }
+  | { do: 'nextPeriod'; now: number }
+  | { do: 'undo'; now: number }
+  | { do: 'remove'; id: number }
+  | { do: 'endRest' }
+  | { do: 'end'; now: number }
+  | { do: 'reopen' }
+  | { do: 'newGame' }
+
+export const init: State = {
+  phase: 'setup',
+  cfg: {
+    names: { home: 'Blue', away: 'Orange' },
+    clrs: { home: 'blue', away: 'orange' },
+    playoff: false,
+    coRec: false,
+  },
+  log: [],
+  nextId: 1,
+  clock: { left: RULES.halfMs, since: null },
+  rest: null,
+}
+
+// time left right now. Uses real time, so a locked phone or a refresh can't drift it
+export const leftMs = (c: Clock, now: number) => Math.max(0, c.since === null ? c.left : c.left - (now - c.since))
+
+const stop = (c: Clock, now: number): Clock => ({ left: leftMs(c, now), since: null })
+
+type NewPlay = Play extends infer P ? (P extends Play ? Omit<P, 'id' | 'at'> : never) : never
+
+const add = (s: State, play: NewPlay, now: number): State => ({
+  ...s,
+  log: [...s.log, { ...play, id: s.nextId, at: leftMs(s.clock, now) } as Play],
+  nextId: s.nextId + 1,
+})
+
+export function reduce(s: State, a: Action): State {
+  switch (a.do) {
+    case 'start':
+      return { ...init, phase: 'live', cfg: a.cfg }
+
+    case 'clock':
+      if (!a.on) return { ...s, clock: stop(s.clock, a.now) }
+      if (s.clock.since !== null || s.clock.left <= 0) return s
+      return { ...s, clock: { ...s.clock, since: a.now }, rest: null }
+
+    // time ran out: stop, then start the break timer if one is due
+    case 'buzzer': {
+      const next = afterBuzzer(replay(s.log, s.cfg), s.cfg.playoff)
+      const rest =
+        next === 'half'
+          ? { label: 'Halftime', endsAt: a.now + RULES.halftimeMs }
+          : next === 'ot'
+            ? { label: 'Break before overtime', endsAt: a.now + RULES.otBreakMs }
+            : null
+      return { ...s, clock: { left: 0, since: null }, rest }
+    }
+
+    case 'setClock': {
+      const max = periodMs(replay(s.log, s.cfg).period)
+      return { ...s, clock: { left: Math.min(max, Math.max(0, a.ms)), since: null } }
+    }
+
+    case 'score':
+      return add(s, { type: 'score', side: a.side, pts: a.pts }, a.now)
+
+    case 'foul':
+      return add(s, { type: 'foul', side: a.side, kind: a.kind, num: a.num }, a.now)
+
+    case 'timeout': {
+      const g = replay(s.log, s.cfg)
+      if (g[a.side].timeouts <= 0) return s
+      const ms = g.period > 2 ? RULES.otTimeoutMs : RULES.timeoutMs
+      return {
+        ...add(s, { type: 'timeout', side: a.side }, a.now),
+        clock: stop(s.clock, a.now),
+        rest: { label: `${s.cfg.names[a.side]} timeout`, endsAt: a.now + ms },
+      }
+    }
+
+    case 'nextPeriod': {
+      if (leftMs(s.clock, a.now) > 0) return s
+      const next = add(s, { type: 'period' }, a.now)
+      return { ...next, clock: { left: periodMs(replay(next.log, s.cfg).period), since: null }, rest: null }
+    }
+
+    // drop the last play. The clock only moves back if that play started a new period
+    case 'undo': {
+      const last = s.log.at(-1)
+      if (!last) return s
+      return {
+        ...s,
+        log: s.log.slice(0, -1),
+        clock: last.type === 'period' ? { left: last.at, since: null } : s.clock,
+        rest: last.type === 'timeout' ? null : s.rest,
+      }
+    }
+
+    case 'remove':
+      return { ...s, log: s.log.filter((p) => p.id !== a.id || p.type === 'period') }
+
+    case 'endRest':
+      return { ...s, rest: null }
+
+    case 'end':
+      return { ...s, phase: 'final', clock: stop(s.clock, a.now), rest: null }
+
+    case 'reopen':
+      return { ...s, phase: 'live' }
+
+    // keep the last setup, since refs often work back-to-back games
+    case 'newGame':
+      return { ...init, cfg: s.cfg }
+  }
+}
+
+// save to the phone, so a refresh or dead battery doesn't lose the game
+const KEY = 'refboard.v1'
+
+export function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY)
+    return raw ? { ...init, ...JSON.parse(raw) } : init
+  } catch {
+    return init
+  }
+}
+
+export function save(s: State) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {
+    // storage is full or blocked. The game still works, it just won't survive a refresh
+  }
+}
