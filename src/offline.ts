@@ -13,6 +13,9 @@ export function startOffline() {
     const typing = document.activeElement instanceof HTMLInputElement
     if (isUpdate && !typing && load().phase === 'setup') location.reload()
   })
+  // ask the phone not to clear our saved games when it needs space
+  navigator.storage?.persist?.().catch(() => {})
+
   navigator.serviceWorker.register('./sw.js').catch(() => {
     // blocked, like in private mode. The app still works online
   })

@@ -12,7 +12,9 @@ const SPORTS: [Sport, string][] = [
   ['soccer', 'Soccer'],
 ]
 
-export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => void }) {
+type Props = { cfg: Cfg; past: number; onPast: () => void; send: (a: Action) => void }
+
+export function Setup({ cfg: start, past, onPast, send }: Props) {
   const [cfg, setCfg] = useState(start)
   const offline = useOfflineReady()
   const soccer = cfg.sport === 'soccer' ? SOCCER[cfg.format] : null
@@ -53,7 +55,7 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
 
   const go = () => {
     const name = (s: Side) => cfg.names[s].trim() || PINNIES[cfg.clrs[s]].name
-    send({ do: 'start', cfg: { ...cfg, names: { home: name('home'), away: name('away') } } })
+    send({ do: 'start', now: Date.now(), cfg: { ...cfg, names: { home: name('home'), away: name('away') } } })
   }
 
   const team = (side: Side, label: string) => {
@@ -115,9 +117,14 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
       <div className="opts">
         {cfg.sport !== 'volleyball' && check('playoff', 'Playoff game', playoffNote)}
         {coRecNote && check('coRec', 'Co-rec', coRecNote)}
-        <button type="button" onClick={() => buzz()}>
-          Test buzzer
-        </button>
+        <div className="acts-row">
+          <button type="button" onClick={() => buzz()}>
+            Test buzzer
+          </button>
+          <button type="button" onClick={onPast}>
+            Past games{past > 0 && ` (${past})`}
+          </button>
+        </div>
         <p className="saved">{offline ? 'Saved on this phone. Works with no signal' : ''}</p>
       </div>
       {clrMsg && <p className="warn">{clrMsg}</p>}

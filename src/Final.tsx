@@ -1,62 +1,51 @@
-import { useState } from 'react'
-import { replay, summary, type Side } from './game'
+import type { ReactNode } from 'react'
+import type { Side } from './game'
 import { PINNIES } from './pinnies'
+import { getResult } from './result'
+import { ShareButton } from './ShareButton'
 import { Log } from './Sheets'
-import { cardSummary, replaySoccer, soccerSummary, total } from './soccer'
 import type { Action, State } from './store'
-import { matchSummary, replayMatch } from './volleyball'
 
-export function Final({ s, send }: { s: State; send: (a: Action) => void }) {
-  const { sport } = s.cfg
-  const isVb = sport === 'volleyball'
-  const isSoc = sport === 'soccer'
-  const g = replay(s.log, s.cfg)
-  const m = replayMatch(s.vlog, s.cfg)
-  const f = replaySoccer(s.slog, s.cfg)
-  const [copied, setCopied] = useState('')
-  const text = isVb ? matchSummary(m, s.cfg) : isSoc ? soccerSummary(f, s.cfg) : summary(g, s.cfg)
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied('Score copied')
-    } catch {
-      setCopied(text) // clipboard blocked, so show it to copy by hand
-    }
-  }
-
+// score, cards, and play log. Used right after a game and in past games
+export function ResultView({ s, title, action, children }: { s: State; title: string; action: ReactNode; children: ReactNode }) {
+  const r = getResult(s)
   const row = (side: Side) => {
     const clr = PINNIES[s.cfg.clrs[side]]
     return (
       <div className="result" style={{ background: clr.bg, color: clr.ink }}>
         <h2>{s.cfg.names[side]}</h2>
-        {isVb && <span className="sets">{m.sets.map((set) => set[side]).join('  ')}</span>}
-        {isSoc && f.shootout && <span className="sets">Shootout {total(f.shootout.kicks[side])}</span>}
-        <b>{isVb ? m.wins[side] : isSoc ? f[side].score : g[side].score}</b>
+        {r.extra[side] && <span className="sets">{r.extra[side]}</span>}
+        <b>{r.score[side]}</b>
       </div>
     )
   }
-
   return (
     <main className="final">
       <header className="stripes">
-        <h1>Final</h1>
+        <h1>{title}</h1>
       </header>
       {row('home')}
       {row('away')}
-      {isSoc && <p className="cardline">{cardSummary(f, s.cfg)}</p>}
+      {r.cards && <p className="cardline">{r.cards}</p>}
       <div className="acts">
-        <button onClick={copy}>Copy score</button>
-        <button onClick={() => send({ do: 'reopen' })}>Back to game</button>
+        <ShareButton text={r.text} label="Share score" />
+        {action}
       </div>
-      <p className="last" aria-live="polite">
-        {copied}
-      </p>
       <Log s={s} />
-      <button className="main" onClick={() => send({ do: 'newGame' })}>
-        New {isVb ? 'match' : 'game'}
-      </button>
-      <small className="foot">Starting a new one clears this one.</small>
+      {children}
     </main>
+  )
+}
+
+export function Final({ s, saved, send }: { s: State; saved: boolean; send: (a: Action) => void }) {
+  return (
+    <ResultView s={s} title="Final" action={<button onClick={() => send({ do: 'reopen' })}>Back to game</button>}>
+      <p className={saved ? 'saved' : 'warn'}>
+        {saved ? 'Saved to past games' : "This game didn't save. Share the score before you start a new one."}
+      </p>
+      <button className="main" onClick={() => send({ do: 'newGame' })}>
+        New {s.cfg.sport === 'volleyball' ? 'match' : 'game'}
+      </button>
+    </ResultView>
   )
 }

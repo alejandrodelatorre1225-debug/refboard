@@ -8,6 +8,8 @@ export type Clock = { left: number; since: number | null }
 
 export type State = {
   phase: 'setup' | 'live' | 'final'
+  gameId: number // the time it started, so past games can tell them apart
+  endedAt: number
   cfg: Cfg
   log: Play[] // basketball plays
   vlog: VPlay[] // volleyball plays
@@ -21,7 +23,7 @@ export type State = {
 }
 
 export type Action =
-  | { do: 'start'; cfg: Cfg }
+  | { do: 'start'; cfg: Cfg; now?: number }
   | { do: 'clock'; on: boolean; now: number }
   | { do: 'buzzer'; now: number }
   | { do: 'setClock'; ms: number }
@@ -49,6 +51,8 @@ export type Action =
 
 export const init: State = {
   phase: 'setup',
+  gameId: 0,
+  endedAt: 0,
   cfg: {
     sport: 'basketball',
     format: 'outdoor',
@@ -261,7 +265,7 @@ export function reduce(s: State, a: Action): State {
   switch (a.do) {
     case 'start': {
       const left = a.cfg.sport === 'soccer' ? soc.soccerRules(a.cfg).halfMs : RULES.halfMs
-      return { ...init, phase: 'live', cfg: a.cfg, clock: { left, since: null } }
+      return { ...init, phase: 'live', gameId: a.now ?? 0, cfg: a.cfg, clock: { left, since: null } }
     }
 
     case 'clock':
@@ -328,7 +332,7 @@ export function reduce(s: State, a: Action): State {
       return { ...s, rest: null }
 
     case 'end':
-      return { ...s, phase: 'final', clock: stop(s.clock, a.now), rest: null }
+      return { ...s, phase: 'final', endedAt: a.now, clock: stop(s.clock, a.now), rest: null }
 
     case 'reopen':
       return { ...s, phase: 'live' }
@@ -343,13 +347,17 @@ export function reduce(s: State, a: Action): State {
 // save to the phone, so a refresh or dead battery doesn't lose the game
 const KEY = 'refboard.v1'
 
+// fill in anything an older version didn't save
+export const fillIn = (old: Partial<State>): State => ({ ...init, ...old, cfg: { ...init.cfg, ...old.cfg } })
+
 export function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return init
-    // fill in anything an older version didn't save
-    const old = JSON.parse(raw)
-    return { ...init, ...old, cfg: { ...init.cfg, ...old.cfg } }
+    const s = fillIn(JSON.parse(raw))
+    // a game from before past games existed still needs an id
+    const now = Date.now()
+    return s.phase === 'setup' || s.gameId ? s : { ...s, gameId: now, endedAt: s.endedAt || now }
   } catch {
     return init
   }

@@ -156,6 +156,7 @@ small { font-size: 16px; font-weight: 500; }
 .card-kinds .blue { background: #1d5bd6; color: #fff; }
 .card-kinds [aria-pressed='true'] { opacity: 1; box-shadow: inset 0 0 0 4px var(--ink); }
 .acts-row { display: flex; gap: 6px; }
+.acts-row button { flex: 1; }
 .dots { display: flex; gap: 6px; }
 .dots i { width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; }
 .dots .in { background: currentColor; }
@@ -258,7 +259,26 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .result h2 { font-size: 32px; overflow-wrap: anywhere; }
 .result b { font-size: 88px; line-height: 0.9; min-width: 46px; text-align: right; }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 14px 0; }
-.final .last { text-align: center; padding-top: 8px; min-height: 36px; }
 .final .log { padding: 0 14px; }
 .final .empty { padding: 24px 14px; }
-.foot { text-align: center; padding: 8px; color: var(--mute); order: 1; }
+.final .saved { padding: 12px 0; }
+.final .warn { margin-top: 12px; }
+.final .main { position: sticky; bottom: 0; flex: none; }
+.final .main.quiet { position: static; width: auto; margin: 24px 14px; min-height: 52px; font-size: 20px; }
+.final .log { max-height: none; margin-top: 10px; }
+
+/* ---- past games ---- */
+.day { padding: 14px 14px 0; }
+.day header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.day h2 { font-size: 24px; }
+.day header button { flex: none; }
+.past {
+  width: 100%; margin-bottom: 8px; padding: 10px 14px;
+  display: grid; gap: 4px; text-align: left; font-weight: 500;
+}
+.past > small { color: var(--mute); }
+.past span { display: flex; align-items: center; gap: 10px; font-size: 24px; }
+.past i { width: 14px; height: 24px; box-shadow: 0 0 0 1px var(--line); }
+.past em { flex: 1; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.past b { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.past .won em, .past .won b { font-weight: 700; }
