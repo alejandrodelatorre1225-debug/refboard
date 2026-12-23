@@ -30,3 +30,20 @@ export const RULES = {
   mercyLateLead: 20,
   mercyLateMs: 2 * MIN,
 }
+
+// UF RecSports 6v6 volleyball rules (Fall 2023)
+export const VB_RULES = {
+  setsToWin: 2, // best of 3
+
+  // win by 2, but the cap ends it no matter what
+  target: 25,
+  cap: 30,
+  lastTarget: 15, // 3rd set
+  lastCap: 20,
+
+  timeouts: 2, // for the whole match, not per set
+
+  // UF's sheet doesn't give these, so they follow high school rules
+  timeoutMs: 60_000,
+  setBreakMs: 3 * MIN,
+}

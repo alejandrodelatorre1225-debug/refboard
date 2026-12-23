@@ -3,6 +3,7 @@ import { afterBuzzer, fmtClock, inStopWindow, mercy, replay, type Cfg, type Foul
 import { init, leftMs, reduce, type State } from './store'
 
 const cfg: Cfg = {
+  sport: 'basketball',
   names: { home: 'Blue', away: 'Orange' },
   clrs: { home: 'blue', away: 'orange' },
   playoff: false,

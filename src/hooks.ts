@@ -84,3 +84,25 @@ export async function buzz() {
     // sound failed, but the screen still flashes
   }
 }
+
+// sound, vibrate, and flash the screen. Bump the count to replay the flash
+export function useAlarm() {
+  const [flash, setFlash] = useState(0)
+  const alarm = () => {
+    buzz()
+    setFlash((n) => n + 1)
+  }
+  return { flash, alarm }
+}
+
+// countdown for timeouts and breaks. Sets off the alarm once at zero
+export function useRest(rest: { label: string; endsAt: number } | null, alarm: () => void) {
+  const ms = rest ? rest.endsAt - Date.now() : 0
+  const done = rest !== null && ms <= 0
+  useEffect(() => {
+    if (done) alarm()
+  }, [done])
+  const sec = Math.ceil(ms / 1000)
+  const timer = rest && !done ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''
+  return { done, timer }
+}

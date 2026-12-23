@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ClockSheet, FoulSheet, LogSheet } from './Sheets'
 import { afterBuzzer, fmtClock, inStopWindow, mercy, periodName, replay, shotsFor, type Side } from './game'
-import { buzz, useNow, useWakeLock } from './hooks'
+import { useAlarm, useNow, useRest, useWakeLock } from './hooks'
 import { PINNIES } from './pinnies'
+import { Slot, type Notice } from './Slot'
 import { leftMs, type Action, type State } from './store'
 
 type Open = null | 'clock' | 'log' | Side // a side means "foul on this team"
@@ -19,12 +20,8 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
   const last = s.log.at(-1)
   useWakeLock(true)
 
-  // sound, vibrate, and flash the screen
-  const [flash, setFlash] = useState(0)
-  const alarm = () => {
-    buzz()
-    setFlash((n) => n + 1)
-  }
+  const { flash, alarm } = useAlarm()
+  const { done: restDone, timer } = useRest(s.rest, alarm)
 
   // clock hit zero
   useEffect(() => {
@@ -33,13 +30,6 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
       alarm()
     }
   }, [running, over])
-
-  // timeout or halftime ran out
-  const restMs = s.rest ? s.rest.endsAt - now : 0
-  const restDone = s.rest !== null && restMs <= 0
-  useEffect(() => {
-    if (restDone) alarm()
-  }, [restDone])
 
   const toggle = () => {
     send({ do: 'clock', on: !running, now: Date.now() })
@@ -53,8 +43,7 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
 
   // the banner at the bottom: mercy first, then end of period, then timeout
   const next = afterBuzzer(g, s.cfg.playoff)
-  const timer = s.rest && !restDone ? fmtRest(restMs) : ''
-  let notice: { text: string; timer?: string; btn: string; act: Action } | null = null
+  let notice: Notice | null = null
   if (mercyMsg) notice = { text: mercyMsg, btn: 'End game', act: { do: 'end', now } }
   else if (over && next === 'half')
     notice = { text: 'Halftime', timer, btn: 'Set up second half', act: { do: 'nextPeriod', now } }
@@ -119,18 +108,7 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
       {team('away')}
 
       <footer>
-        {/* one fixed-height slot, so the buttons above never move */}
-        <div className={notice ? 'slot notice' : 'slot'}>
-          <p aria-live="polite">
-            {notice && (
-              <strong>
-                {notice.text} {notice.timer && <b className="rest">{notice.timer}</b>}
-              </strong>
-            )}
-            <span className="last">{last ? g.notes[last.id] : 'Tap the clock at the tip'}</span>
-          </p>
-          {notice && <button onClick={() => send(notice.act)}>{notice.btn}</button>}
-        </div>
+        <Slot notice={notice} note={last ? g.notes[last.id] : 'Tap the clock at the tip'} send={send} />
         <nav>
           <button onClick={() => send({ do: 'undo', now: Date.now() })} disabled={!last}>
             Undo
@@ -158,13 +136,8 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
           }}
         />
       )}
-      {open === 'log' && <LogSheet s={s} g={g} send={send} onClose={() => setOpen(null)} />}
+      {open === 'log' && <LogSheet s={s} send={send} onClose={() => setOpen(null)} />}
       {open === 'clock' && <ClockSheet left={left} send={send} onClose={() => setOpen(null)} />}
     </main>
   )
-}
-
-const fmtRest = (ms: number) => {
-  const sec = Math.ceil(ms / 1000)
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 }

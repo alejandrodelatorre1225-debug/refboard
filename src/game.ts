@@ -3,7 +3,10 @@ import { RULES } from './rules'
 export type Side = 'home' | 'away'
 export type FoulKind = 'common' | 'shooting' | 'offensive' | 'technical' | 'flagrant'
 
+export type Sport = 'basketball' | 'volleyball'
+
 export type Cfg = {
+  sport: Sport
   names: Record<Side, string>
   clrs: Record<Side, string>
   playoff: boolean

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { fmtClock, type FoulKind, type Game, type Player } from './game'
+import { fmtClock, replay, type FoulKind, type Player, type Side } from './game'
 import { PINNIES } from './pinnies'
 import type { Action, State } from './store'
+import { replayMatch } from './volleyball'
 
 // slide-up panel. <dialog> handles focus and the Esc key for us
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -85,28 +86,54 @@ export function FoulSheet(props: {
   )
 }
 
-export function LogSheet({ s, g, send, onClose }: { s: State; g: Game; send: (a: Action) => void; onClose: () => void }) {
+export function LogSheet({ s, send, onClose }: { s: State; send: (a: Action) => void; onClose: () => void }) {
   return (
     <Sheet title="Game log" onClose={onClose}>
-      <Log s={s} g={g} send={send} />
+      <Log s={s} send={send} />
       <button className="main quiet" onClick={() => send({ do: 'end', now: Date.now() })}>
-        End game now
+        End {s.cfg.sport === 'volleyball' ? 'match' : 'game'} now
       </button>
     </Sheet>
   )
 }
 
-export function Log({ s, g, send }: { s: State; g: Game; send?: (a: Action) => void }) {
-  if (!s.log.length) return <p className="empty">Baskets, fouls, and timeouts show up here as you add them.</p>
+type Row = { id: number; when: string; side: Side | null; text: string; canRemove: boolean }
+
+// basketball rows show the clock, volleyball rows show the score
+function logRows(s: State): Row[] {
+  if (s.cfg.sport === 'volleyball') {
+    const { notes } = replayMatch(s.vlog, s.cfg)
+    const start = s.vlog.findLastIndex((p) => p.type === 'set')
+    return s.vlog.map((p, i) => ({
+      id: p.id,
+      when: p.type === 'set' ? '' : notes[p.id].score,
+      side: p.type === 'set' ? null : p.side,
+      text: notes[p.id].text,
+      canRemove: i > start,
+    }))
+  }
+  const { notes } = replay(s.log, s.cfg)
+  return s.log.map((p) => ({
+    id: p.id,
+    when: p.type === 'period' ? '' : fmtClock(p.at),
+    side: p.type === 'period' ? null : p.side,
+    text: notes[p.id],
+    canRemove: p.type !== 'period',
+  }))
+}
+
+export function Log({ s, send }: { s: State; send?: (a: Action) => void }) {
+  const rows = logRows(s)
+  if (!rows.length) return <p className="empty">Every point, foul, and timeout shows up here as you add it.</p>
   return (
     <ol className="log">
-      {[...s.log].reverse().map((p) => (
-        <li key={p.id}>
-          <time>{p.type !== 'period' && fmtClock(p.at)}</time>
-          <i style={{ background: p.type === 'period' ? 'transparent' : PINNIES[s.cfg.clrs[p.side]].bg }} />
-          <span>{g.notes[p.id]}</span>
-          {send && p.type !== 'period' && (
-            <button className="quiet" aria-label={`Remove ${g.notes[p.id]}`} onClick={() => send({ do: 'remove', id: p.id })}>
+      {rows.reverse().map((r) => (
+        <li key={r.id}>
+          <time>{r.when}</time>
+          <i style={{ background: r.side ? PINNIES[s.cfg.clrs[r.side]].bg : 'transparent' }} />
+          <span>{r.text}</span>
+          {send && r.canRemove && (
+            <button className="quiet" aria-label={`Remove ${r.text}`} onClick={() => send({ do: 'remove', id: r.id })}>
               Remove
             </button>
           )}

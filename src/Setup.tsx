@@ -1,8 +1,13 @@
 import { useState } from 'react'
-import type { Cfg, Side } from './game'
+import type { Cfg, Side, Sport } from './game'
 import { buzz } from './hooks'
 import { PINNIES } from './pinnies'
 import type { Action } from './store'
+
+const SPORTS: [Sport, string][] = [
+  ['basketball', 'Basketball'],
+  ['volleyball', 'Volleyball'],
+]
 
 export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => void }) {
   const [cfg, setCfg] = useState(start)
@@ -59,9 +64,18 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
       <header className="stripes">
         <h1>RefBoard</h1>
       </header>
+      <div className="sports" role="group" aria-label="Sport">
+        {SPORTS.map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={cfg.sport === key} onClick={() => setCfg({ ...cfg, sport: key })}>
+            {label}
+          </button>
+        ))}
+      </div>
       {team('home', 'Home team')}
       {team('away', 'Away team')}
       <div className="opts">
+        {cfg.sport === 'basketball' && (
+          <>
         <label className="check">
           <input type="checkbox" checked={cfg.playoff} onChange={(e) => setCfg({ ...cfg, playoff: e.target.checked })} />
           <span>
@@ -76,13 +90,15 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
             <small>Adds a 4-point basket</small>
           </span>
         </label>
+          </>
+        )}
         <button type="button" onClick={buzz}>
           Test buzzer
         </button>
       </div>
       {sameClr && <p className="warn">Both teams are wearing {PINNIES[cfg.clrs.home].name.toLowerCase()}. Pick a different color for one.</p>}
       <button className="main" disabled={sameClr}>
-        Start game
+        Start {cfg.sport === 'volleyball' ? 'match' : 'game'}
       </button>
     </form>
   )

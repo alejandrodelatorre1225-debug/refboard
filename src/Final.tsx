@@ -3,11 +3,14 @@ import { replay, summary, type Side } from './game'
 import { PINNIES } from './pinnies'
 import { Log } from './Sheets'
 import type { Action, State } from './store'
+import { matchSummary, replayMatch } from './volleyball'
 
 export function Final({ s, send }: { s: State; send: (a: Action) => void }) {
+  const isVb = s.cfg.sport === 'volleyball'
   const g = replay(s.log, s.cfg)
+  const m = replayMatch(s.vlog, s.cfg)
   const [copied, setCopied] = useState('')
-  const text = summary(g, s.cfg)
+  const text = isVb ? matchSummary(m, s.cfg) : summary(g, s.cfg)
 
   const copy = async () => {
     try {
@@ -23,7 +26,8 @@ export function Final({ s, send }: { s: State; send: (a: Action) => void }) {
     return (
       <div className="result" style={{ background: clr.bg, color: clr.ink }}>
         <h2>{s.cfg.names[side]}</h2>
-        <b>{g[side].score}</b>
+        {isVb && <span className="sets">{m.sets.map((set) => set[side]).join('  ')}</span>}
+        <b>{isVb ? m.wins[side] : g[side].score}</b>
       </div>
     )
   }
@@ -42,11 +46,11 @@ export function Final({ s, send }: { s: State; send: (a: Action) => void }) {
       <p className="last" aria-live="polite">
         {copied}
       </p>
-      <Log s={s} g={g} />
+      <Log s={s} />
       <button className="main" onClick={() => send({ do: 'newGame' })}>
-        New game
+        New {isVb ? 'match' : 'game'}
       </button>
-      <small className="foot">Starting a new game clears this one.</small>
+      <small className="foot">Starting a new one clears this one.</small>
     </main>
   )
 }

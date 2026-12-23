@@ -1,5 +1,6 @@
 import { afterBuzzer, periodMs, replay, type Cfg, type FoulKind, type Play, type Side } from './game'
-import { RULES } from './rules'
+import { RULES, VB_RULES } from './rules'
+import { nextFirst, replayMatch, type VPlay } from './volleyball'
 
 // left = ms on the clock when it last stopped, since = when it started (null = stopped)
 export type Clock = { left: number; since: number | null }
@@ -7,7 +8,9 @@ export type Clock = { left: number; since: number | null }
 export type State = {
   phase: 'setup' | 'live' | 'final'
   cfg: Cfg
-  log: Play[]
+  log: Play[] // basketball plays
+  vlog: VPlay[] // volleyball plays
+  swapped: boolean // volleyball: ref flipped the sides by hand
   nextId: number
   clock: Clock
   rest: { label: string; endsAt: number } | null // timeout or halftime countdown
@@ -22,6 +25,9 @@ export type Action =
   | { do: 'foul'; side: Side; kind: FoulKind; num: string | null; now: number }
   | { do: 'timeout'; side: Side; now: number }
   | { do: 'nextPeriod'; now: number }
+  | { do: 'startSet'; first: Side }
+  | { do: 'point'; side: Side; now: number }
+  | { do: 'swap' }
   | { do: 'undo'; now: number }
   | { do: 'remove'; id: number }
   | { do: 'endRest' }
@@ -32,12 +38,15 @@ export type Action =
 export const init: State = {
   phase: 'setup',
   cfg: {
+    sport: 'basketball',
     names: { home: 'Blue', away: 'Orange' },
     clrs: { home: 'blue', away: 'orange' },
     playoff: false,
     coRec: false,
   },
   log: [],
+  vlog: [],
+  swapped: false,
   nextId: 1,
   clock: { left: RULES.halfMs, since: null },
   rest: null,
@@ -56,7 +65,62 @@ const add = (s: State, play: NewPlay, now: number): State => ({
   nextId: s.nextId + 1,
 })
 
+type NewVPlay = VPlay extends infer P ? (P extends VPlay ? Omit<P, 'id'> : never) : never
+
+const addV = (s: State, play: NewVPlay): State => ({
+  ...s,
+  vlog: [...s.vlog, { ...play, id: s.nextId } as VPlay],
+  nextId: s.nextId + 1,
+})
+
+// volleyball actions. Returns null for anything both sports share
+function reduceVolleyball(s: State, a: Action): State | null {
+  const m = replayMatch(s.vlog, s.cfg)
+  const playing = m.sets.length > 0 && !m.setWinner
+
+  switch (a.do) {
+    case 'startSet': {
+      if (playing || m.winner) return s
+      const next = nextFirst(m)
+      return { ...addV(s, { type: 'set', first: next === 'toss' ? a.first : next }), rest: null }
+    }
+
+    case 'point': {
+      if (!playing) return s
+      const next = { ...addV(s, { type: 'point', side: a.side }), rest: null }
+      const after = replayMatch(next.vlog, s.cfg)
+      if (!after.setWinner || after.winner) return next
+      return { ...next, rest: { label: 'Set break', endsAt: a.now + VB_RULES.setBreakMs } }
+    }
+
+    case 'timeout':
+      if (!playing || m.timeouts[a.side] <= 0) return s
+      return {
+        ...addV(s, { type: 'timeout', side: a.side }),
+        rest: { label: `${s.cfg.names[a.side]} timeout`, endsAt: a.now + VB_RULES.timeoutMs },
+      }
+
+    case 'swap':
+      return { ...s, swapped: !s.swapped }
+
+    case 'undo':
+      return { ...s, vlog: s.vlog.slice(0, -1), rest: null }
+
+    // only the current set, since old sets are already decided
+    case 'remove': {
+      const start = s.vlog.findLastIndex((p) => p.type === 'set')
+      return { ...s, vlog: s.vlog.filter((p, i) => p.id !== a.id || i <= start) }
+    }
+  }
+  return null
+}
+
 export function reduce(s: State, a: Action): State {
+  if (s.cfg.sport === 'volleyball') {
+    const next = reduceVolleyball(s, a)
+    if (next) return next
+  }
+
   switch (a.do) {
     case 'start':
       return { ...init, phase: 'live', cfg: a.cfg }
@@ -134,6 +198,7 @@ export function reduce(s: State, a: Action): State {
     case 'newGame':
       return { ...init, cfg: s.cfg }
   }
+  return s
 }
 
 // save to the phone, so a refresh or dead battery doesn't lose the game
@@ -142,7 +207,10 @@ const KEY = 'refboard.v1'
 export function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...init, ...JSON.parse(raw) } : init
+    if (!raw) return init
+    // fill in anything an older version didn't save
+    const old = JSON.parse(raw)
+    return { ...init, ...old, cfg: { ...init.cfg, ...old.cfg } }
   } catch {
     return init
   }
