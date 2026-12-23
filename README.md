@@ -4,6 +4,8 @@ A phone scoreboard for intramural referees. Run a basketball, volleyball, or soc
 
 **[Open the live app](https://alejandrodelatorre1225-debug.github.io/refboard/)** (best on a phone)
 
+![Demo of a foul, a serve, and a yellow card](docs/demo.gif)
+
 | Basketball | Volleyball | Soccer |
 |---|---|---|
 | ![Basketball screen](docs/game.png) | ![Volleyball screen](docs/volleyball.png) | ![Soccer screen](docs/soccer.png) |
@@ -36,6 +38,8 @@ I referee intramural sports at the University of Florida and have worked 100+ ga
 **All sports**
 
 - **Buzzes at zero.** It sounds a horn and flashes the screen, and Android phones vibrate too.
+- **Saves past games.** Every finished game keeps its score, cards, and play log. Share one game, or a whole day at once.
+- **Ignores accidental double taps.** The same score button twice in under 0.3 seconds only counts once.
 - **Fixes mistakes.** Undo the last tap, or take a wrong play out of the game log.
 - **Works with no signal.** After the first visit the whole app is saved on the phone. Add it to your home screen to open it like any other app.
 - **Survives a refresh.** The game is saved on the phone too.
@@ -55,6 +59,7 @@ The clock saves the time it was started instead of counting ticks, so locking th
 | `src/volleyball.ts` | Volleyball: sets, serve, and match point |
 | `src/soccer.ts` | Soccer: cards, penalties, overtime, and shootouts for all 3 formats |
 | `src/store.ts` | Handles every action, the clock, and saving |
+| `src/history.ts`, `src/result.ts` | Past games and final scores |
 | `src/sw.js`, `src/offline.ts` | Offline mode |
 | `src/GameScreen.tsx`, `src/VolleyballScreen.tsx`, `src/SoccerScreen.tsx` | The main screens |
 | `src/*.test.ts` | Tests for the rules, clock, and undo |
@@ -76,6 +81,6 @@ npm test
 ## Next
 
 - [ ] Full-screen scoreboard view
-- [ ] Game history
+- [ ] Flag football
 
 Built with React, TypeScript, and Vite.
