@@ -30,7 +30,7 @@ I referee intramural sports at the University of Florida and have worked 100+ ga
 
 - **Tracks cards.** A second yellow sends the player off, and the screen shows how many players each team is down.
 - **Times indoor penalties.** The 2 minutes pause with the clock and carry past halftime.
-- **Runs playoffs.** Overtime ends on the first goal, then a shootout that knows when a team can't catch up.
+- **Runs playoffs.** Overtime ends on the first goal, then a shootout. In co-rec it alternates men and women and lets each team pick who starts.
 - **Scores co-rec.** 2 for a man's goal, 3 for a woman's.
 
 **All sports**
