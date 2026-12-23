@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Cfg, Side, Sport } from './game'
 import { buzz } from './hooks'
+import { useOfflineReady } from './offline'
 import { PINNIES } from './pinnies'
 import { SOCCER, type SoccerFormat } from './rules'
 import type { Action } from './store'
@@ -13,6 +14,7 @@ const SPORTS: [Sport, string][] = [
 
 export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => void }) {
   const [cfg, setCfg] = useState(start)
+  const offline = useOfflineReady()
   const soccer = cfg.sport === 'soccer' ? SOCCER[cfg.format] : null
 
   // clr problems that block the start button
@@ -116,6 +118,7 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
         <button type="button" onClick={() => buzz()}>
           Test buzzer
         </button>
+        <p className="saved">{offline ? 'Saved on this phone. Works with no signal' : ''}</p>
       </div>
       {clrMsg && <p className="warn">{clrMsg}</p>}
       <button className="main" disabled={clrMsg !== ''}>
