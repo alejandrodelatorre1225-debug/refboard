@@ -1,5 +1,5 @@
 import { afterBuzzer, periodMs, replay, type Cfg, type FoulKind, type Play, type Side } from './game'
-import { RULES, VB_RULES } from './rules'
+import { GOAL_PTS, RULES, VB_RULES } from './rules'
 import * as soc from './soccer'
 import { nextFirst, replayMatch, type VPlay } from './volleyball'
 
@@ -38,7 +38,8 @@ export type Action =
   | { do: 'startPen'; now: number }
   | { do: 'ackPen'; id: number }
   | { do: 'startShootout'; first: Side; now: number }
-  | { do: 'kick'; pts: number; now: number }
+  | { do: 'order'; who: soc.Gender; now: number }
+  | { do: 'kick'; made: boolean; now: number }
   | { do: 'undo'; now: number }
   | { do: 'remove'; id: number }
   | { do: 'endRest' }
@@ -215,9 +216,21 @@ function reduceSoccer(s: State, a: Action): State | null {
       if (!live || leftMs(s.clock, a.now) > 0 || soc.soccerNext(g, s.cfg) !== 'shootout') return s
       return addS(s, { type: 'shootout', first: a.first }, a.now)
 
-    case 'kick':
-      if (!g.shootout || g.shootout.winner) return s
-      return addS(s, { type: 'kick', pts: a.pts }, a.now)
+    // co-rec: the team that is up picks a man or woman to start
+    case 'order': {
+      const so = g.shootout
+      if (!so || so.winner || !soc.isCoRec(s.cfg) || so.starts[so.up]) return s
+      return addS(s, { type: 'order', side: so.up, who: a.who }, a.now)
+    }
+
+    case 'kick': {
+      const so = g.shootout
+      if (!so || so.winner) return s
+      const who = soc.shooter(so, so.up)
+      if (soc.isCoRec(s.cfg) && !who) return s // has to pick who starts first
+      const worth = who ? GOAL_PTS[who] : 1
+      return addS(s, { type: 'kick', pts: a.made ? worth : 0 }, a.now)
+    }
 
     // same as basketball: the clock only moves back if a period started
     case 'undo': {

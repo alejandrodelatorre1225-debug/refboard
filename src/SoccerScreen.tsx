@@ -35,6 +35,14 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
   const last = s.slog.at(-1)
   const done = g.golden !== null || so?.winner != null
 
+  // shootout progress. An extra round only starts when it's still tied
+  let soHint = `${rules.shootoutKicks} kicks each`
+  if (so) {
+    const { home, away } = so.kicks
+    const round = Math.min(home.length, away.length) + 1
+    if (round > rules.shootoutKicks && !so.winner) soHint = coRec ? `Tied, round ${round}` : 'Sudden death'
+  }
+
   // coin toss: to start the game, OT, and the shootout
   const toss = g.period === 0 || (tossOpen && over && !so && !done && (next === 'ot' || next === 'shootout'))
 
@@ -100,7 +108,7 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
           <span className="pick-serve">{next === 'shootout' ? 'Shoots first' : 'Kicks off'}</span>
         </button>
       )
-    if (so) return <Kicks side={side} so={so} cfg={cfg} rounds={rules.shootoutKicks} onKick={(pts) => send({ do: 'kick', pts, now: Date.now() })} />
+    if (so) return <Kicks side={side} so={so} cfg={cfg} rounds={rules.shootoutKicks} send={send} />
 
     const score = (
       <>
@@ -170,7 +178,7 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
               {g.home.score}-{g.away.score}
             </span>
             <span className="hint">
-              {Math.min(so.kicks.home.length, so.kicks.away.length) >= rules.shootoutKicks ? 'Sudden death' : `${rules.shootoutKicks} kicks each`}
+              {soHint}
             </span>
           </div>
         </div>
@@ -229,18 +237,22 @@ export function SoccerScreen({ s, send }: { s: State; send: (a: Action) => void 
 }
 
 // one team's side of the shootout
-function Kicks(props: { side: Side; so: soc.Shootout; cfg: State['cfg']; rounds: number; onKick: (pts: number) => void }) {
-  const { side, so, cfg, onKick } = props
+function Kicks(props: { side: Side; so: soc.Shootout; cfg: State['cfg']; rounds: number; send: (a: Action) => void }) {
+  const { side, so, cfg, send } = props
   const mine = so.kicks[side]
   const up = so.up === side && !so.winner
   const name = cfg.names[side]
+  const who = soc.shooter(so, side)
+  const pick = soc.isCoRec(cfg) && !who // co-rec: choose a man or woman to start
+  const kick = (made: boolean) => send({ do: 'kick', made, now: Date.now() })
+  const order = (g: soc.Gender) => send({ do: 'order', who: g, now: Date.now() })
   // show the current group of rounds, so sudden death doesn't overflow
   const slots = Math.max(props.rounds, mine.length, so.kicks[other(side)].length)
   const from = Math.max(0, slots - props.rounds)
   return (
     <>
       <div className="point plain">
-        <span className="serve">{up ? 'Shooting' : ''}</span>
+        <span className="serve">{!up ? '' : pick ? 'Who starts?' : who ? `${who === 'man' ? 'Man' : 'Woman'} shooting` : 'Shooting'}</span>
         <output className="score" aria-label={`${name} shootout score`}>
           {soc.total(mine)}
         </output>
@@ -250,27 +262,22 @@ function Kicks(props: { side: Side; so: soc.Shootout; cfg: State['cfg']; rounds:
           ))}
         </span>
       </div>
-      <div className="pts two">
-        {soc.isCoRec(cfg) ? (
+      <div className="pts two kick">
+        {pick ? (
           <>
-            <button disabled={!up} onClick={() => onKick(GOAL_PTS.man)}>
-              +{GOAL_PTS.man}
-              <small>Man</small>
+            <button disabled={!up} aria-label={`${name} starts with a man`} onClick={() => order('man')}>
+              Man
             </button>
-            <button disabled={!up} onClick={() => onKick(GOAL_PTS.woman)}>
-              +{GOAL_PTS.woman}
-              <small>Woman</small>
-            </button>
-            <button className="wide" disabled={!up} aria-label={`${name} miss`} onClick={() => onKick(0)}>
-              Miss
+            <button disabled={!up} aria-label={`${name} starts with a woman`} onClick={() => order('woman')}>
+              Woman
             </button>
           </>
         ) : (
           <>
-            <button disabled={!up} aria-label={`${name} goal`} onClick={() => onKick(1)}>
-              Goal
+            <button disabled={!up} aria-label={`${name} goal`} onClick={() => kick(true)}>
+              {who ? `Goal +${GOAL_PTS[who]}` : 'Goal'}
             </button>
-            <button disabled={!up} aria-label={`${name} miss`} onClick={() => onKick(0)}>
+            <button disabled={!up} aria-label={`${name} miss`} onClick={() => kick(false)}>
               Miss
             </button>
           </>

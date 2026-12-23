@@ -1,13 +1,15 @@
 import { other, type Cfg, type Side } from './game'
-import { GOAL_PTS, SOCCER, SOCCER_OT_MS } from './rules'
+import { SOCCER, SOCCER_OT_MS } from './rules'
 
 export type Card = 'yellow' | 'red' | 'blue'
+export type Gender = 'man' | 'woman'
 
 export type SPlay = { id: number; at: number } & (
   | { type: 'period'; kick: Side } // a period starts, kick = who kicks off
   | { type: 'goal'; side: Side; pts: number }
   | { type: 'card'; side: Side; card: Card; num: string | null; second: boolean } // second = from a 2nd yellow
   | { type: 'shootout'; first: Side }
+  | { type: 'order'; side: Side; who: Gender } // co-rec shootout: who this team starts with
   | { type: 'kick'; pts: number } // shootout kick, 0 = miss
 )
 
@@ -20,6 +22,7 @@ export type SoccerTeam = {
 }
 export type Shootout = {
   kicks: Record<Side, number[]>
+  starts: Record<Side, Gender | null> // co-rec only
   up: Side // who shoots next
   winner: Side | null
 }
@@ -44,13 +47,26 @@ export const soccerPeriodMs = (cfg: Cfg, period: number) => (period <= 2 ? socce
 const newTeam = (): SoccerTeam => ({ score: 0, cards: { yellow: 0, red: 0, blue: 0 }, out: 0, players: {} })
 export const total = (kicks: number[]) => kicks.reduce((a, b) => a + b, 0)
 
+// co-rec: who is up for this team. Genders alternate from whoever they started with
+export function shooter(so: Shootout, side: Side): Gender | null {
+  const start = so.starts[side]
+  if (!start || so.kicks[side].length % 2 === 0) return start
+  return start === 'man' ? 'woman' : 'man'
+}
+
 // has anyone won the shootout yet?
-export function shootoutWinner(kicks: Record<Side, number[]>, rounds: number, best: number): Side | null {
+export function shootoutWinner(kicks: Record<Side, number[]>, rounds: number, coRec: boolean): Side | null {
   const { home, away } = kicks
+
+  // co-rec: everyone in the first rounds shoots, then the higher total wins. Tied = one more round
+  if (coRec) {
+    if (home.length !== away.length || home.length < rounds || total(home) === total(away)) return null
+    return total(home) > total(away) ? 'home' : 'away'
+  }
 
   // first rounds: over once a team can't catch up
   if (home.length <= rounds && away.length <= rounds) {
-    const max = (k: number[]) => total(k) + (rounds - k.length) * best
+    const max = (k: number[]) => total(k) + rounds - k.length
     if (total(home) > max(away)) return 'home'
     if (total(away) > max(home)) return 'away'
     return null
@@ -103,14 +119,18 @@ export function replaySoccer(log: SPlay[], cfg: Cfg): Soccer {
       }
       note = cardNote(cfg, cfg.names[p.side], p)
     } else if (p.type === 'shootout') {
-      g.shootout = { kicks: { home: [], away: [] }, up: p.first, winner: null }
+      g.shootout = { kicks: { home: [], away: [] }, starts: { home: null, away: null }, up: p.first, winner: null }
       note = `Shootout: ${cfg.names[p.first]} shoots first`
+    } else if (p.type === 'order') {
+      g.shootout!.starts[p.side] = p.who
+      note = `${cfg.names[p.side]} starts with a ${p.who}`
     } else {
       const so = g.shootout!
-      note = `${cfg.names[so.up]} ${p.pts > 0 ? 'scores' : 'misses'}`
+      const who = shooter(so, so.up)
+      note = `${cfg.names[so.up]}${who ? ` ${who}` : ''} ${p.pts > 0 ? 'scores' : 'misses'}${p.pts > 1 ? ` (+${p.pts})` : ''}`
       so.kicks[so.up].push(p.pts)
       so.up = other(so.up)
-      so.winner = shootoutWinner(so.kicks, soccerRules(cfg).shootoutKicks, isCoRec(cfg) ? GOAL_PTS.woman : 1)
+      so.winner = shootoutWinner(so.kicks, soccerRules(cfg).shootoutKicks, isCoRec(cfg))
     }
     g.notes[p.id] = note
   }

@@ -114,7 +114,7 @@ describe('overtime', () => {
 })
 
 describe('shootout', () => {
-  const win = (home: number[], away: number[], rounds = 5, best = 1) => soc.shootoutWinner({ home, away }, rounds, best)
+  const win = (home: number[], away: number[], rounds = 5) => soc.shootoutWinner({ home, away }, rounds, false)
   it('ends once a team cannot catch up', () => {
     expect(win([1, 1, 1], [0, 0])).toBeNull()
     expect(win([1, 1, 1], [0, 0, 0])).toBe('home')
@@ -125,17 +125,41 @@ describe('shootout', () => {
     expect(win([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 0])).toBe('home')
   })
   it('takes 4 kicks each indoors', () => expect(win([1, 1, 1, 1], [1, 1, 1, 0], 4)).toBe('home'))
-  it('counts 2 and 3 in co-rec, indoor and outdoor', () => {
+})
+
+describe('co-rec shootout', () => {
+  const win = (home: number[], away: number[]) => soc.shootoutWinner({ home, away }, 5, true)
+  const order = (who: soc.Gender): Action => ({ do: 'order', who, now: 0 })
+  const kick = (made = true): Action => ({ do: 'kick', made, now: 0 })
+  const begin = (f: SoccerFormat) =>
+    play(start(f, { playoff: true, coRec: true }), at(0), next(), at(0), next(), at(0), next(), at(0), { do: 'startShootout', first: 'home', now: 0 })
+
+  it('makes all 5 shoot, even in a blowout', () => {
+    expect(win([3, 2, 3, 2], [0, 0, 0, 0])).toBeNull()
+    expect(win([3, 2, 3, 2, 3], [0, 0, 0, 0])).toBeNull()
+    expect(win([3, 2, 3, 2, 3], [0, 0, 0, 0, 0])).toBe('home')
+  })
+  it('goes to a 6th round only if tied', () => {
+    expect(win([3, 2, 0, 0, 0], [2, 3, 0, 0, 0])).toBeNull()
+    expect(win([3, 2, 0, 0, 0, 3], [2, 3, 0, 0, 0])).toBeNull()
+    expect(win([3, 2, 0, 0, 0, 3], [2, 3, 0, 0, 0, 2])).toBe('home')
+  })
+  it('alternates from whoever each team starts with', () => {
     for (const f of ['outdoor', 'indoor'] as const) {
-      const tied = play(start(f, { playoff: true, coRec: true }), at(0), next(), at(0), next(), at(0), next(), at(0))
-      const s = play(tied, { do: 'startShootout', first: 'home', now: 0 }, { do: 'kick', pts: 3, now: 0 }, { do: 'kick', pts: 2, now: 0 })
-      const { kicks, winner } = game(s).shootout!
-      expect([soc.total(kicks.home), soc.total(kicks.away), winner]).toEqual([3, 2, null])
+      const s = play(begin(f), order('woman'), kick(), order('man'), kick(), kick(), kick(), kick(), kick())
+      expect(game(s).shootout!.kicks).toEqual({ home: [3, 2, 3], away: [2, 3, 2] })
     }
   })
-  it('waits longer in co-rec, since a goal can be worth 3', () => {
-    expect(win([2, 2, 2, 2], [2, 2, 2, 0], 5, 3)).toBeNull()
-    expect(win([2, 2, 2, 2, 2], [2, 2, 2, 0, 0], 5, 3)).toBe('home')
+  it('alternates after a miss too', () => {
+    const s = play(begin('outdoor'), order('woman'), kick(false), order('woman'), kick(false), kick())
+    expect(game(s).shootout!.kicks.home).toEqual([0, 2])
+  })
+  it('will not take a kick until the team picks who starts', () => {
+    expect(game(play(begin('outdoor'), kick())).shootout!.kicks.home).toHaveLength(0)
+  })
+  it('can undo the pick', () => {
+    const s = play(begin('outdoor'), order('woman'), { do: 'undo', now: 0 }, order('man'), kick())
+    expect(game(s).shootout!.kicks.home).toEqual([2])
   })
 })
 
