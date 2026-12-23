@@ -44,9 +44,6 @@ export const soccerPeriodMs = (cfg: Cfg, period: number) => (period <= 2 ? socce
 const newTeam = (): SoccerTeam => ({ score: 0, cards: { yellow: 0, red: 0, blue: 0 }, out: 0, players: {} })
 export const total = (kicks: number[]) => kicks.reduce((a, b) => a + b, 0)
 
-// shootout goals are worth 1, except co-rec outdoor
-export const shootoutPts = (cfg: Cfg) => isCoRec(cfg) && soccerRules(cfg).coRec!.shootoutPts
-
 // has anyone won the shootout yet?
 export function shootoutWinner(kicks: Record<Side, number[]>, rounds: number, best: number): Side | null {
   const { home, away } = kicks
@@ -113,7 +110,7 @@ export function replaySoccer(log: SPlay[], cfg: Cfg): Soccer {
       note = `${cfg.names[so.up]} ${p.pts > 0 ? 'scores' : 'misses'}`
       so.kicks[so.up].push(p.pts)
       so.up = other(so.up)
-      so.winner = shootoutWinner(so.kicks, soccerRules(cfg).shootoutKicks, shootoutPts(cfg) ? GOAL_PTS.woman : 1)
+      so.winner = shootoutWinner(so.kicks, soccerRules(cfg).shootoutKicks, isCoRec(cfg) ? GOAL_PTS.woman : 1)
     }
     g.notes[p.id] = note
   }

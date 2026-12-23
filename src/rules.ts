@@ -59,7 +59,7 @@ type SoccerRules = {
   stopH1Ms: number // clock stops on whistles this late in the 1st half, 0 = never
   stopH2Ms: number
   mercy: { lead: number; lateLead: number; lateMs: number } // lead counts from halftime on
-  coRec: { mercy: { lead: number; lateLead: number }; shootoutPts: boolean } | null // null = no co-rec scoring
+  coRec: { mercy: { lead: number; lateLead: number } } | null // null = no co-rec scoring
   yellowMs: number // timed penalty for a yellow, 0 = sits until the next sub
   blueCard: boolean // 2nd yellow for something not aggressive
   shootoutKicks: number // 0 = no shootout in the rules
@@ -76,7 +76,7 @@ export const SOCCER: Record<SoccerFormat, SoccerRules> = {
     stopH1Ms: 0,
     stopH2Ms: 2 * MIN,
     mercy: { lead: 10, lateLead: 5, lateMs: 5 * MIN },
-    coRec: { mercy: { lead: 20, lateLead: 14 }, shootoutPts: true },
+    coRec: { mercy: { lead: 20, lateLead: 14 } },
     yellowMs: 0,
     blueCard: false,
     shootoutKicks: 5,
@@ -91,7 +91,7 @@ export const SOCCER: Record<SoccerFormat, SoccerRules> = {
     stopH1Ms: 1 * MIN,
     stopH2Ms: 2 * MIN,
     mercy: { lead: 10, lateLead: 5, lateMs: 5 * MIN },
-    coRec: { mercy: { lead: 20, lateLead: 14 }, shootoutPts: false },
+    coRec: { mercy: { lead: 20, lateLead: 14 } },
     yellowMs: 2 * MIN,
     blueCard: true,
     shootoutKicks: 4,
@@ -116,4 +116,4 @@ export const SOCCER: Record<SoccerFormat, SoccerRules> = {
 
 export const SOCCER_OT_MS = 5 * MIN // two periods, first goal wins
 export const SOCCER_EJECTIONS = 2 // this many on one team ends the game
-export const GOAL_PTS = { man: 2, woman: 3 } // co-rec only
+export const GOAL_PTS = { man: 2, woman: 3 } // co-rec only, shootouts too

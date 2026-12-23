@@ -125,6 +125,14 @@ describe('shootout', () => {
     expect(win([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 0])).toBe('home')
   })
   it('takes 4 kicks each indoors', () => expect(win([1, 1, 1, 1], [1, 1, 1, 0], 4)).toBe('home'))
+  it('counts 2 and 3 in co-rec, indoor and outdoor', () => {
+    for (const f of ['outdoor', 'indoor'] as const) {
+      const tied = play(start(f, { playoff: true, coRec: true }), at(0), next(), at(0), next(), at(0), next(), at(0))
+      const s = play(tied, { do: 'startShootout', first: 'home', now: 0 }, { do: 'kick', pts: 3, now: 0 }, { do: 'kick', pts: 2, now: 0 })
+      const { kicks, winner } = game(s).shootout!
+      expect([soc.total(kicks.home), soc.total(kicks.away), winner]).toEqual([3, 2, null])
+    }
+  })
   it('waits longer in co-rec, since a goal can be worth 3', () => {
     expect(win([2, 2, 2, 2], [2, 2, 2, 0], 5, 3)).toBeNull()
     expect(win([2, 2, 2, 2, 2], [2, 2, 2, 0, 0], 5, 3)).toBe('home')

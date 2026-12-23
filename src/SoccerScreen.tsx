@@ -251,7 +251,7 @@ function Kicks(props: { side: Side; so: soc.Shootout; cfg: State['cfg']; rounds:
         </span>
       </div>
       <div className="pts two">
-        {soc.shootoutPts(cfg) ? (
+        {soc.isCoRec(cfg) ? (
           <>
             <button disabled={!up} onClick={() => onKick(GOAL_PTS.man)}>
               +{GOAL_PTS.man}
