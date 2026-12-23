@@ -1,12 +1,12 @@
 # RefBoard
 
-A phone scoreboard for intramural referees. Run a basketball or volleyball game with one hand.
+A phone scoreboard for intramural referees. Run a basketball, volleyball, or soccer game with one hand.
 
 **[Open the live app](https://alejandrodelatorre1225-debug.github.io/refboard/)** (best on a phone)
 
-| Basketball | Volleyball |
-|---|---|
-| ![Basketball screen](docs/game.png) | ![Volleyball screen](docs/volleyball.png) |
+| Basketball | Volleyball | Soccer |
+|---|---|---|
+| ![Basketball screen](docs/game.png) | ![Volleyball screen](docs/volleyball.png) | ![Soccer screen](docs/soccer.png) |
 
 I referee intramural sports at the University of Florida and have worked 100+ games. RefBoard keeps the whole game on one screen and tells you what comes next after each call.
 
@@ -26,13 +26,20 @@ I referee intramural sports at the University of Florida and have worked 100+ ga
 - **Calls set point and match point.**
 - **Matches the court.** The teams swap sides on screen after set 1.
 
-**Both**
+**Soccer** (outdoor, indoor, and 3v3)
+
+- **Tracks cards.** A second yellow sends the player off, and the screen shows how many players each team is down.
+- **Times indoor penalties.** The 2 minutes pause with the clock and carry past halftime.
+- **Runs playoffs.** Overtime ends on the first goal, then a shootout that knows when a team can't catch up.
+- **Scores co-rec.** 2 for a man's goal, 3 for a woman's.
+
+**All sports**
 
 - **Buzzes at zero.** It sounds a horn and flashes the screen, and Android phones vibrate too.
 - **Fixes mistakes.** Undo the last tap, or take a wrong play out of the game log.
 - **Survives a refresh.** The game is saved on the phone.
 
-Basketball follows the published [UF RecSports 5v5 rules](https://recsports.ufl.edu/wp-content/uploads/2022/06/Spring-2022-5v5-Basketball-Rules.pdf), and volleyball follows the Fall 2023 RecSports rules. Every number is in [`src/rules.ts`](src/rules.ts), so another league can change them in one place.
+Basketball follows the published [UF RecSports 5v5 rules](https://recsports.ufl.edu/wp-content/uploads/2022/06/Spring-2022-5v5-Basketball-Rules.pdf), volleyball follows the Fall 2023 RecSports rules, and soccer follows the January 2025 outdoor rules plus the Fall 2026 indoor and Fall 2025 3v3 ref clinics. Every number is in [`src/rules.ts`](src/rules.ts), so another league can change them in one place.
 
 ## How it works
 
@@ -45,8 +52,9 @@ The clock saves the time it was started instead of counting ticks, so locking th
 | `src/rules.ts` | League rules as plain numbers |
 | `src/game.ts` | Basketball: replays the plays and works out each call |
 | `src/volleyball.ts` | Volleyball: sets, serve, and match point |
+| `src/soccer.ts` | Soccer: cards, penalties, overtime, and shootouts for all 3 formats |
 | `src/store.ts` | Handles every action, the clock, and saving |
-| `src/GameScreen.tsx`, `src/VolleyballScreen.tsx` | The main screens |
+| `src/GameScreen.tsx`, `src/VolleyballScreen.tsx`, `src/SoccerScreen.tsx` | The main screens |
 | `src/*.test.ts` | Tests for the rules, clock, and undo |
 
 ## Run it
@@ -65,7 +73,6 @@ npm test
 
 ## Next
 
-- [ ] Soccer
 - [ ] Full-screen scoreboard view
 - [ ] Game history
 - [ ] Install to home screen and work offline
