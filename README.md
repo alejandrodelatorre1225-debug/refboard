@@ -37,7 +37,8 @@ I referee intramural sports at the University of Florida and have worked 100+ ga
 
 - **Buzzes at zero.** It sounds a horn and flashes the screen, and Android phones vibrate too.
 - **Fixes mistakes.** Undo the last tap, or take a wrong play out of the game log.
-- **Survives a refresh.** The game is saved on the phone.
+- **Works with no signal.** After the first visit the whole app is saved on the phone. Add it to your home screen to open it like any other app.
+- **Survives a refresh.** The game is saved on the phone too.
 
 Basketball follows the published [UF RecSports 5v5 rules](https://recsports.ufl.edu/wp-content/uploads/2022/06/Spring-2022-5v5-Basketball-Rules.pdf), volleyball follows the Fall 2023 RecSports rules, and soccer follows the January 2025 outdoor rules plus the Fall 2026 indoor and Fall 2025 3v3 ref clinics. Every number is in [`src/rules.ts`](src/rules.ts), so another league can change them in one place.
 
@@ -54,6 +55,7 @@ The clock saves the time it was started instead of counting ticks, so locking th
 | `src/volleyball.ts` | Volleyball: sets, serve, and match point |
 | `src/soccer.ts` | Soccer: cards, penalties, overtime, and shootouts for all 3 formats |
 | `src/store.ts` | Handles every action, the clock, and saving |
+| `src/sw.js`, `src/offline.ts` | Offline mode |
 | `src/GameScreen.tsx`, `src/VolleyballScreen.tsx`, `src/SoccerScreen.tsx` | The main screens |
 | `src/*.test.ts` | Tests for the rules, clock, and undo |
 
@@ -75,6 +77,5 @@ npm test
 
 - [ ] Full-screen scoreboard view
 - [ ] Game history
-- [ ] Install to home screen and work offline
 
 Built with React, TypeScript, and Vite.
