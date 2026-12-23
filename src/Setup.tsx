@@ -2,16 +2,41 @@ import { useState } from 'react'
 import type { Cfg, Side, Sport } from './game'
 import { buzz } from './hooks'
 import { PINNIES } from './pinnies'
+import { SOCCER, type SoccerFormat } from './rules'
 import type { Action } from './store'
 
 const SPORTS: [Sport, string][] = [
   ['basketball', 'Basketball'],
   ['volleyball', 'Volleyball'],
+  ['soccer', 'Soccer'],
 ]
 
 export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => void }) {
   const [cfg, setCfg] = useState(start)
-  const sameClr = cfg.clrs.home === cfg.clrs.away
+  const soccer = cfg.sport === 'soccer' ? SOCCER[cfg.format] : null
+
+  // clr problems that block the start button
+  let clrMsg = ''
+  if (cfg.clrs.home === cfg.clrs.away)
+    clrMsg = `Both teams are wearing ${PINNIES[cfg.clrs.home].name.toLowerCase()}. Pick a different color for one.`
+  else if (soccer && Object.values(cfg.clrs).includes('yellow'))
+    clrMsg = "Soccer teams can't wear yellow, since the refs do. Pick a different color."
+
+  // what each option does in this sport
+  const playoffNote = soccer?.shootoutKicks ? 'Ties go to overtime, then a shootout' : 'Ties go to overtime'
+  let coRecNote = ''
+  if (cfg.sport === 'basketball') coRecNote = 'Adds a 4-point basket'
+  if (soccer?.coRec) coRecNote = 'Goals count 2 for men, 3 for women'
+
+  const check = (key: 'playoff' | 'coRec', label: string, note: string) => (
+    <label className="check">
+      <input type="checkbox" checked={cfg[key]} onChange={(e) => setCfg({ ...cfg, [key]: e.target.checked })} />
+      <span>
+        {label}
+        <small>{note}</small>
+      </span>
+    </label>
+  )
 
   // picking a clr also renames the team, unless a real name was typed
   const pickClr = (side: Side, clr: string) => {
@@ -71,33 +96,29 @@ export function Setup({ cfg: start, send }: { cfg: Cfg; send: (a: Action) => voi
           </button>
         ))}
       </div>
+      {soccer && (
+        <div className="formats">
+          <div role="group" aria-label="Soccer format">
+            {(Object.keys(SOCCER) as SoccerFormat[]).map((key) => (
+              <button key={key} type="button" aria-pressed={cfg.format === key} onClick={() => setCfg({ ...cfg, format: key })}>
+                {SOCCER[key].name}
+              </button>
+            ))}
+          </div>
+          <p>{soccer.about}</p>
+        </div>
+      )}
       {team('home', 'Home team')}
       {team('away', 'Away team')}
       <div className="opts">
-        {cfg.sport === 'basketball' && (
-          <>
-        <label className="check">
-          <input type="checkbox" checked={cfg.playoff} onChange={(e) => setCfg({ ...cfg, playoff: e.target.checked })} />
-          <span>
-            Playoff game
-            <small>Ties go to overtime</small>
-          </span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={cfg.coRec} onChange={(e) => setCfg({ ...cfg, coRec: e.target.checked })} />
-          <span>
-            Co-rec
-            <small>Adds a 4-point basket</small>
-          </span>
-        </label>
-          </>
-        )}
-        <button type="button" onClick={buzz}>
+        {cfg.sport !== 'volleyball' && check('playoff', 'Playoff game', playoffNote)}
+        {coRecNote && check('coRec', 'Co-rec', coRecNote)}
+        <button type="button" onClick={() => buzz()}>
           Test buzzer
         </button>
       </div>
-      {sameClr && <p className="warn">Both teams are wearing {PINNIES[cfg.clrs.home].name.toLowerCase()}. Pick a different color for one.</p>}
-      <button className="main" disabled={sameClr}>
+      {clrMsg && <p className="warn">{clrMsg}</p>}
+      <button className="main" disabled={clrMsg !== ''}>
         Start {cfg.sport === 'volleyball' ? 'match' : 'game'}
       </button>
     </form>

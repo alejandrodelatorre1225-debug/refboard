@@ -14,7 +14,8 @@ export function Slot({ notice, note, send }: { notice: Notice | null; note: stri
       <p aria-live="polite">
         {notice && (
           <strong>
-            {notice.text} {notice.timer && <b className="rest">{notice.timer}</b>}
+            <span>{notice.text}</span>
+            {notice.timer && <b className="rest">{notice.timer}</b>}
           </strong>
         )}
         <span className="last">{note}</span>

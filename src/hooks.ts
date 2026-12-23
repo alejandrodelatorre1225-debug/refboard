@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Action } from './store'
 
 // current time, refreshed 10x a second while something is counting down
 export function useNow(on: boolean) {
@@ -60,15 +61,15 @@ export function useAudioUnlock() {
   }, [])
 }
 
-const BUZZ_SEC = 1.2
+const BUZZ_SEC = 1.2 // full horn
 
 // low gym horn
-export async function buzz() {
-  navigator.vibrate?.([500, 100, 500, 100, 300]) // Android only, iPhone browsers can't vibrate
+export async function buzz(sec = BUZZ_SEC) {
+  navigator.vibrate?.(sec < 1 ? 200 : [500, 100, 500, 100, 300]) // Android only, iPhone browsers can't vibrate
   if (!audio) return
   try {
     if (audio.state !== 'running') await audio.resume()
-    const end = audio.currentTime + BUZZ_SEC
+    const end = audio.currentTime + sec
     const vol = audio.createGain()
     vol.gain.setValueAtTime(0.6, audio.currentTime)
     vol.gain.setValueAtTime(0.6, end - 0.05)
@@ -105,4 +106,13 @@ export function useRest(rest: { label: string; endsAt: number } | null, alarm: (
   const sec = Math.ceil(ms / 1000)
   const timer = rest && !done ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : ''
   return { done, timer }
+}
+
+// game clock ran out: stop it and set off the alarm
+export function useClockEnd(ended: boolean, send: (a: Action) => void, alarm: () => void) {
+  useEffect(() => {
+    if (!ended) return
+    send({ do: 'buzzer', now: Date.now() })
+    alarm()
+  }, [ended])
 }

@@ -1,5 +1,6 @@
 import { afterBuzzer, periodMs, replay, type Cfg, type FoulKind, type Play, type Side } from './game'
 import { RULES, VB_RULES } from './rules'
+import * as soc from './soccer'
 import { nextFirst, replayMatch, type VPlay } from './volleyball'
 
 // left = ms on the clock when it last stopped, since = when it started (null = stopped)
@@ -10,6 +11,9 @@ export type State = {
   cfg: Cfg
   log: Play[] // basketball plays
   vlog: VPlay[] // volleyball plays
+  slog: soc.SPlay[] // soccer plays
+  pens: Record<number, number> // soccer: card id -> game time its penalty started
+  acked: number[] // soccer: penalties the ref already cleared
   swapped: boolean // volleyball: ref flipped the sides by hand
   nextId: number
   clock: Clock
@@ -28,6 +32,13 @@ export type Action =
   | { do: 'startSet'; first: Side }
   | { do: 'point'; side: Side; now: number }
   | { do: 'swap' }
+  | { do: 'startPeriod'; kick: Side; now: number }
+  | { do: 'goal'; side: Side; pts: number; now: number }
+  | { do: 'card'; side: Side; card: soc.Card; num: string | null; second: boolean; now: number }
+  | { do: 'startPen'; now: number }
+  | { do: 'ackPen'; id: number }
+  | { do: 'startShootout'; first: Side; now: number }
+  | { do: 'kick'; pts: number; now: number }
   | { do: 'undo'; now: number }
   | { do: 'remove'; id: number }
   | { do: 'endRest' }
@@ -39,6 +50,7 @@ export const init: State = {
   phase: 'setup',
   cfg: {
     sport: 'basketball',
+    format: 'outdoor',
     names: { home: 'Blue', away: 'Orange' },
     clrs: { home: 'blue', away: 'orange' },
     playoff: false,
@@ -46,6 +58,9 @@ export const init: State = {
   },
   log: [],
   vlog: [],
+  slog: [],
+  pens: {},
+  acked: [],
   swapped: false,
   nextId: 1,
   clock: { left: RULES.halfMs, since: null },
@@ -115,15 +130,126 @@ function reduceVolleyball(s: State, a: Action): State | null {
   return null
 }
 
+type NewSPlay = soc.SPlay extends infer P ? (P extends soc.SPlay ? Omit<P, 'id' | 'at'> : never) : never
+
+const addS = (s: State, play: NewSPlay, now: number): State => ({
+  ...s,
+  slog: [...s.slog, { ...play, id: s.nextId, at: leftMs(s.clock, now) } as soc.SPlay],
+  nextId: s.nextId + 1,
+})
+
+// goals can't come out once a tie has sent the game to OT
+export const canRemoveSoccer = (p: soc.SPlay, period: number) => p.type === 'card' || (p.type === 'goal' && period <= 2)
+
+// start the 2 minutes for any yellow card still waiting
+function startPens(s: State, g: soc.Soccer, now: number): State {
+  const time = soc.played(g, s.cfg, leftMs(s.clock, now))
+  const pens = { ...s.pens }
+  for (const p of soc.penalties(g, s.cfg, s.pens, time)) if (p.left === null) pens[p.id] = time
+  return { ...s, pens }
+}
+
+// soccer actions. Returns null for anything the sports share
+function reduceSoccer(s: State, a: Action): State | null {
+  const g = soc.replaySoccer(s.slog, s.cfg)
+  const live = g.period > 0 && !g.golden && !g.shootout
+
+  switch (a.do) {
+    case 'startPeriod': {
+      const next = soc.soccerNext(g, s.cfg)
+      const ready = g.period === 0 || (live && leftMs(s.clock, a.now) <= 0 && next !== 'end' && next !== 'shootout')
+      if (!ready) return s
+      const kick = soc.nextKick(g)
+      return {
+        ...addS(s, { type: 'period', kick: kick === 'toss' ? a.kick : kick }, a.now),
+        clock: { left: soc.soccerPeriodMs(s.cfg, g.period + 1), since: null },
+        rest: null,
+      }
+    }
+
+    // play is back on, so waiting penalties start too
+    case 'clock': {
+      if (!a.on) return null
+      if (!live || s.clock.since !== null || s.clock.left <= 0) return s
+      return { ...startPens(s, g, a.now), clock: { ...s.clock, since: a.now }, rest: null }
+    }
+
+    case 'buzzer': {
+      const ms = soc.soccerRules(s.cfg).halftimeMs
+      return {
+        ...s,
+        clock: { left: 0, since: null },
+        rest: g.period === 1 ? { label: 'Halftime', endsAt: a.now + ms } : null, // no break before OT
+      }
+    }
+
+    case 'setClock': {
+      const max = soc.soccerPeriodMs(s.cfg, g.period)
+      return { ...s, clock: { left: Math.min(max, Math.max(0, a.ms)), since: null } }
+    }
+
+    case 'goal': {
+      if (!live) return s
+      const next = addS(s, { type: 'goal', side: a.side, pts: a.pts }, a.now)
+      // stop for a late whistle, or because the first OT goal wins
+      const halt = g.period > 2 || soc.soccerStopTime(g, s.cfg, leftMs(s.clock, a.now))
+      return halt ? { ...next, clock: stop(s.clock, a.now) } : next
+    }
+
+    case 'card': {
+      if (g.period === 0) return s
+      // a 2nd yellow always sends the player off
+      const again = a.card === 'yellow' && a.num !== null && g[a.side].players[a.num]?.yellow
+      const card = again ? 'red' : a.card
+      const next = addS(s, { type: 'card', side: a.side, card, num: a.num, second: again || a.second }, a.now)
+      return next
+    }
+
+    case 'startPen':
+      return startPens(s, g, a.now)
+
+    case 'ackPen':
+      return { ...s, acked: [...s.acked, a.id] }
+
+    case 'startShootout':
+      if (!live || leftMs(s.clock, a.now) > 0 || soc.soccerNext(g, s.cfg) !== 'shootout') return s
+      return addS(s, { type: 'shootout', first: a.first }, a.now)
+
+    case 'kick':
+      if (!g.shootout || g.shootout.winner) return s
+      return addS(s, { type: 'kick', pts: a.pts }, a.now)
+
+    // same as basketball: the clock only moves back if a period started
+    case 'undo': {
+      const last = s.slog.at(-1)
+      if (!last) return s
+      const slog = s.slog.slice(0, -1)
+      if (last.type !== 'period') return { ...s, slog }
+      return { ...s, slog, clock: { left: slog.length ? last.at : soc.soccerRules(s.cfg).halfMs, since: null } }
+    }
+
+    case 'remove':
+      return { ...s, slog: s.slog.filter((p) => p.id !== a.id || !canRemoveSoccer(p, g.period)) }
+  }
+  return null
+}
+
 export function reduce(s: State, a: Action): State {
   if (s.cfg.sport === 'volleyball') {
     const next = reduceVolleyball(s, a)
     if (next) return next
   }
 
+  if (s.cfg.sport === 'soccer' && a.do !== 'start') {
+    const next = reduceSoccer(s, a)
+    if (next) return next
+  }
+
   switch (a.do) {
-    case 'start':
-      return { ...init, phase: 'live', cfg: a.cfg }
+    case 'start': {
+      const left = a.cfg.sport === 'soccer' ? soc.soccerRules(a.cfg).halfMs : RULES.halfMs
+      return { ...init, phase: 'live', cfg: a.cfg, clock: { left, since: null } }
+    }
 
     case 'clock':
       if (!a.on) return { ...s, clock: stop(s.clock, a.now) }

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { ClockBand } from './ClockBand'
 import { ClockSheet, FoulSheet, LogSheet } from './Sheets'
-import { afterBuzzer, fmtClock, inStopWindow, mercy, periodName, replay, shotsFor, type Side } from './game'
-import { useAlarm, useNow, useRest, useWakeLock } from './hooks'
+import { afterBuzzer, inStopWindow, mercy, periodName, replay, shotsFor, type Side } from './game'
+import { useAlarm, useClockEnd, useNow, useRest, useWakeLock } from './hooks'
 import { PINNIES } from './pinnies'
 import { Slot, type Notice } from './Slot'
 import { leftMs, type Action, type State } from './store'
@@ -23,13 +24,7 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
   const { flash, alarm } = useAlarm()
   const { done: restDone, timer } = useRest(s.rest, alarm)
 
-  // clock hit zero
-  useEffect(() => {
-    if (running && over) {
-      send({ do: 'buzzer', now: Date.now() })
-      alarm()
-    }
-  }, [running, over])
+  useClockEnd(running && over, send, alarm)
 
   const toggle = () => {
     send({ do: 'clock', on: !running, now: Date.now() })
@@ -92,17 +87,7 @@ export function GameScreen({ s, send }: { s: State; send: (a: Action) => void })
   return (
     <main className="game">
       {flash > 0 && <div key={flash} className="flash" aria-hidden="true" />}
-      <div className={`band ${running ? 'on' : 'off'}`}>
-        <button className="clock" onClick={toggle} disabled={over}>
-          <span className="period">{periodName(g.period)}</span>
-          <span className="time" role="timer">
-            {fmtClock(left)}
-          </span>
-          <span className="hint">
-            {over ? 'Time is up' : running ? (stopTime ? 'Tap to stop on every whistle' : 'Running. Tap to stop') : 'Stopped. Tap to start'}
-          </span>
-        </button>
-      </div>
+      <ClockBand period={periodName(g.period)} left={left} running={running} stopTime={stopTime} onTap={toggle} />
 
       {team('home')}
       {team('away')}

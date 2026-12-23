@@ -105,7 +105,9 @@ small { font-size: 16px; font-weight: 500; }
   margin: 0 -10px 8px; padding: 0 10px; height: 76px; text-align: center;
 }
 .slot p { min-width: 0; }
-.slot strong { display: block; font-size: 22px; font-weight: 700; }
+.notice p { flex: 1; }
+.slot strong { display: flex; align-items: baseline; gap: 6px; font-size: 22px; font-weight: 700; }
+.slot strong span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot .last { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .notice { background: var(--alert); justify-content: space-between; text-align: left; }
 .notice .last { font-size: 16px; -webkit-line-clamp: 2; }
@@ -126,9 +128,39 @@ small { font-size: 16px; font-weight: 500; }
 .point:disabled { opacity: 1; }
 .serve { display: flex; align-items: center; gap: 6px; font-size: 22px; }
 .pick-serve { grid-row: 2; font-size: 30px; font-weight: 700; }
-.sports { display: grid; grid-template-columns: 1fr 1fr; }
-.sports button { min-height: 56px; font-size: 22px; }
+.sports { display: grid; grid-template-columns: repeat(3, 1fr); }
+.sports button { min-height: 56px; font-size: 22px; padding: 0 4px; }
+.formats { padding: 10px 16px; display: grid; gap: 6px; text-align: center; }
+.formats div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .result .sets { margin-left: auto; font-size: 28px; white-space: pre; }
+
+/* ---- soccer ---- */
+.team .plain { background: none; padding-top: 0; }
+.serve { white-space: pre; }
+.pts.two { grid-template-columns: 1fr 1fr; }
+.pts.two button { font-size: 28px; line-height: 1; }
+.pts.two small { display: block; margin-top: 2px; }
+.pts .wide { grid-column: span 2; min-height: 52px; }
+.cards { display: flex; gap: 5px; }
+.cards i {
+  font-style: normal; font-weight: 700; width: 28px; height: 38px;
+  display: grid; place-content: center; border: 2px solid #fff;
+}
+.yellow { background: #ffd84a; color: #16181d; }
+.red { background: #c8102e; color: #fff; }
+.blue { background: #1d5bd6; color: #fff; }
+.card-kinds { display: flex; gap: 6px; }
+.card-kinds button { flex: 1; min-height: 64px; opacity: 0.75; }
+.card-kinds .yellow { background: #ffd84a; color: #16181d; }
+.card-kinds .red { background: #c8102e; color: #fff; }
+.card-kinds .blue { background: #1d5bd6; color: #fff; }
+.card-kinds [aria-pressed='true'] { opacity: 1; box-shadow: inset 0 0 0 4px var(--ink); }
+.acts-row { display: flex; gap: 6px; }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; }
+.dots .in { background: currentColor; }
+.dots .miss { background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%); }
+.cardline { padding: 10px 18px 0; text-align: center; }
 
 /* 3 slow flashes at the buzzer. Taps go right through */
 .flash {
@@ -206,6 +238,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 /* ---- setup and final ---- */
 .setup, .final { max-width: 520px; margin: auto; min-height: 100dvh; display: flex; flex-direction: column; }
 .setup .main, .final .main { margin-top: auto; min-height: 72px; }
+.setup .main { position: sticky; bottom: 0; flex: none; }
 .pick { border: 0; padding: 18px 16px; }
 .pick input {
   display: block; width: 100%; background: none; border: 0; border-bottom: 3px solid currentColor;

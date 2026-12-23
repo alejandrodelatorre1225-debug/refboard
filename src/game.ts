@@ -1,12 +1,13 @@
-import { RULES } from './rules'
+import { RULES, type SoccerFormat } from './rules'
 
 export type Side = 'home' | 'away'
 export type FoulKind = 'common' | 'shooting' | 'offensive' | 'technical' | 'flagrant'
 
-export type Sport = 'basketball' | 'volleyball'
+export type Sport = 'basketball' | 'volleyball' | 'soccer'
 
 export type Cfg = {
   sport: Sport
+  format: SoccerFormat // soccer only
   names: Record<Side, string>
   clrs: Record<Side, string>
   playoff: boolean

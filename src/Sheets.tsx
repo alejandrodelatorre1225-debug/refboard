@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmtClock, replay, type FoulKind, type Player, type Side } from './game'
 import { PINNIES } from './pinnies'
-import type { Action, State } from './store'
+import { replaySoccer } from './soccer'
+import { canRemoveSoccer, type Action, type State } from './store'
 import { replayMatch } from './volleyball'
 
 // slide-up panel. <dialog> handles focus and the Esc key for us
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal()
@@ -25,6 +26,39 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
+// jersey number keypad, plus shortcuts for players already in the book
+export function NumberPad(props: { num: string; setNum: (n: string) => void; label: string; known: [num: string, info: string][] }) {
+  const { num, setNum, known } = props
+  const type = (d: string) => setNum((num + d).slice(-2))
+  return (
+    <>
+      {known.length > 0 && (
+        <div className="known" role="group" aria-label={props.label}>
+          {known.map(([n, info]) => (
+            <button key={n} aria-pressed={num === n} onClick={() => setNum(n)}>
+              #{n} <small>{info}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <output className="num" aria-label="Jersey number">
+        {num ? `#${num}` : 'Jersey number'}
+      </output>
+      <div className="keys">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+          <button key={d} onClick={() => type(d)}>
+            {d}
+          </button>
+        ))}
+        <button onClick={() => setNum('')} disabled={!num}>
+          Clear
+        </button>
+        <button onClick={() => type('0')}>0</button>
+      </div>
+    </>
+  )
+}
+
 const KINDS: [FoulKind, string][] = [
   ['common', 'Common'],
   ['shooting', 'Shooting'],
@@ -41,7 +75,6 @@ export function FoulSheet(props: {
 }) {
   const [kind, setKind] = useState<FoulKind>('common')
   const [num, setNum] = useState('')
-  const known = Object.entries(props.players)
   const isOut = props.players[num]?.out
 
   return (
@@ -54,30 +87,12 @@ export function FoulSheet(props: {
         ))}
       </div>
 
-      {known.length > 0 && (
-        <div className="known" role="group" aria-label="Players with fouls">
-          {known.map(([n, p]) => (
-            <button key={n} aria-pressed={num === n} onClick={() => setNum(n)}>
-              #{n} <small>{p.out ? 'out' : `${p.fouls} of 5`}</small>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <output className="num" aria-label="Jersey number">
-        {num ? `#${num}` : 'Jersey number'}
-      </output>
-      <div className="keys">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <button key={d} onClick={() => setNum((n) => (n + d).slice(-2))}>
-            {d}
-          </button>
-        ))}
-        <button onClick={() => setNum('')} disabled={!num}>
-          Clear
-        </button>
-        <button onClick={() => setNum((n) => (n + '0').slice(-2))}>0</button>
-      </div>
+      <NumberPad
+        num={num}
+        setNum={setNum}
+        label="Players with fouls"
+        known={Object.entries(props.players).map(([n, p]) => [n, p.out ? 'out' : `${p.fouls} of 5`])}
+      />
       {isOut && <p className="warn">#{num} is already out of the game. Check the number.</p>}
       <button className="main" onClick={() => props.onAdd(kind, num || null)}>
         {num ? `Add foul on #${num}` : 'Add without a number'}
@@ -99,7 +114,7 @@ export function LogSheet({ s, send, onClose }: { s: State; send: (a: Action) => 
 
 type Row = { id: number; when: string; side: Side | null; text: string; canRemove: boolean }
 
-// basketball rows show the clock, volleyball rows show the score
+// clock sports show the time, volleyball shows the score
 function logRows(s: State): Row[] {
   if (s.cfg.sport === 'volleyball') {
     const { notes } = replayMatch(s.vlog, s.cfg)
@@ -110,6 +125,16 @@ function logRows(s: State): Row[] {
       side: p.type === 'set' ? null : p.side,
       text: notes[p.id].text,
       canRemove: i > start,
+    }))
+  }
+  if (s.cfg.sport === 'soccer') {
+    const { notes, period } = replaySoccer(s.slog, s.cfg)
+    return s.slog.map((p) => ({
+      id: p.id,
+      when: p.type === 'goal' || p.type === 'card' ? fmtClock(p.at) : '',
+      side: p.type === 'goal' || p.type === 'card' ? p.side : null,
+      text: notes[p.id],
+      canRemove: canRemoveSoccer(p, period),
     }))
   }
   const { notes } = replay(s.log, s.cfg)

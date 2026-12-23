@@ -4,6 +4,7 @@ import { init, leftMs, reduce, type State } from './store'
 
 const cfg: Cfg = {
   sport: 'basketball',
+  format: 'outdoor',
   names: { home: 'Blue', away: 'Orange' },
   clrs: { home: 'blue', away: 'orange' },
   playoff: false,
