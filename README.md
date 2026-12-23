@@ -2,6 +2,8 @@
 
 A phone scoreboard for intramural referees. Run the clock, score, fouls, and timeouts for a basketball game with one hand.
 
+**[Open the live app](https://alejandrodelatorre1225-debug.github.io/refboard/)** (best on a phone)
+
 ![RefBoard during a game](docs/game.png)
 
 I referee intramural sports at the University of Florida and have worked 100+ games. RefBoard keeps the whole game on one screen and tells you what comes next after each call.
@@ -12,6 +14,7 @@ I referee intramural sports at the University of Florida and have worked 100+ ga
 - **Tracks players.** It flags the 5th foul, a 2nd technical, and flagrants.
 - **Knows the clock rules.** In the last minute of the first half and the last two of the second, opening a foul stops the clock.
 - **Watches the mercy rule.** 35 up from halftime on, or 20 up inside two minutes.
+- **Buzzes at zero.** It sounds a horn and flashes the screen, and Android phones vibrate too.
 - **Fixes mistakes.** Undo the last tap, or remove any play from the game log.
 - **Survives a refresh.** The game is saved on the phone.
 
